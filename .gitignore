@@ -1,0 +1,7 @@
+*.gguf
+build/
+.gradle/
+local.properties
+app/.cxx/
+app/src/main/cpp/llama.cpp/
+app/src/main/assets/

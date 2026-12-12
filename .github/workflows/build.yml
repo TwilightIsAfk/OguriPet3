@@ -1,0 +1,27 @@
+name: Build APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: oguripet-debug-keystore }
+      - name: Fetch the two images (original PNG) and llama.cpp
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fL -o app/src/main/assets/chibi1.png "https://static.wikia.nocookie.net/umamusume/images/5/5a/Oguri_Cap_Original_Chibi_1.png/revision/latest/scale-to-width-down/250?cb=20220502232755&format=original"
+          curl -fL -o app/src/main/assets/chibi2.png "https://static.wikia.nocookie.net/umamusume/images/1/16/Oguri_Cap_Original_Chibi_2.png/revision/latest?cb=20221225192846&format=original"
+          curl -fL --retry 3 -o app/src/main/assets/model.gguf "https://huggingface.co/bartowski/Qwen_Qwen3-1.7B-GGUF/resolve/main/Qwen_Qwen3-1.7B-Q4_K_M.gguf"
+          test "$(head -c 4 app/src/main/assets/model.gguf)" = GGUF
+          git clone --depth 1 --branch b6000 https://github.com/ggml-org/llama.cpp app/src/main/cpp/llama.cpp
+      - run: gradle wrapper --gradle-version 8.9 && ./gradlew assembleDebug --stacktrace
+      - name: Publish APK in Releases
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" app/build/outputs/apk/debug/app-debug.apk --title "OguriPet ${{ github.run_number }}" --notes "APK com Qwen3-1.7B incluído"
